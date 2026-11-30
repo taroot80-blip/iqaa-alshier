@@ -145,7 +145,7 @@
         else if (tan) A = [{ p: '0', c: 0 }];
         else if (ch === 'ا' && nx && nx.m.indexOf(SUKUN) >= 0) A = [{ p: '', c: 0 }];
         else if (ch === 'ا' && i === 1 && !marked && n >= 5 && 'وفبلك'.indexOf(bare[0]) >= 0) A = [{ p: '0', c: 0 }, { p: '', c: 0.15 }];
-        else if (last && n >= 3 && pv.ch === 'و' && ch === 'ا' && (!pv.m || pv.m === SUKUN)) A = [{ p: '', c: 0 }, { p: '0', c: 0.4 }];
+        else if (last && n >= 3 && pv.ch === 'و' && ch === 'ا' && (!pv.m || pv.m === SUKUN)) A = (L[i - 2] && L[i - 2].m.indexOf(DAMMA) >= 0) ? [{ p: '', c: 0 }] : [{ p: '', c: 0 }, { p: '0', c: 0.4 }];
         else if (last && ctx.nextWasl) A = dropBeforeWasl();
         else A = [{ p: '0', c: 0 }];
       }
@@ -168,6 +168,9 @@
           else if (p === '0' && ctx.nextWasl && !END) A = [{ p: '/', c: 0 }, { p: '0', c: 0.5 }];
         }
       }
+      else if (ch === 'و' && i >= 2 - 1 && n >= 3 && nx && i + 1 === n - 1 && nx.ch === 'ا' && !nx.m && pv && (pv.m.indexOf(DAMMA) >= 0 || !pv.m && !marked)) {
+        A = pv.m ? [{ p: '0', c: 0 }] : [{ p: '0', c: 0 }, { p: '/', c: 0.3 }];
+      }
       else if ((ch === 'و' && pv && pv.m.indexOf(DAMMA) >= 0 || ch === 'ي' && pv && pv.m.indexOf(KASRA) >= 0) && !nextIsMadd) {
         A = (last && ctx.nextWasl && !END) ? dropBeforeWasl() : [{ p: '0', c: 0 }];
       }
@@ -183,25 +186,24 @@
       else if (ch === 'و' || ch === 'ي') {
         if (END) A = [{ p: '0', c: 0 }, { p: '/0', c: 0.3 }];
         else if (ctx.nextWasl === 1) A = [{ p: '', c: 0 }, { p: '/', c: 0.3 }, { p: '0', c: 0.6 }];
-        else { A = [{ p: '0', c: 0 }, { p: '/', c: 0.3 }, { p: '/0', c: 0.4 }]; if (ctx.nextWasl) A.push({ p: '', c: 0.2 }); }
+        else { A = [{ p: '0', c: 0 }, { p: '/', c: 0.3 }, { p: '/0', c: 0.4 }, { p: '0/', c: 0.45 }, { p: '0/0', c: 0.5 }]; if (ctx.nextWasl) A.push({ p: '', c: 0.2 }); }
       }
       else if (END) A = [{ p: '0', c: 0 }, { p: '/0', c: 0 }, { p: '0/0', c: 0.5 }];
       else A = [{ p: '/', c: 0 }, { p: '0', c: 0.1 }, { p: '/0', c: (ch === 'ه' || pluralM) ? 0.15 : 0.3 }, { p: '0/', c: 0.45 }];
 
       push(ch + m, A);
     }
-    if (!marked && READ) applyDict(bare, out, END);
+    if (!marked && Dict.packs.length) applyDict(bare, out, END, START);
     return out;
   }
 
   /* قراءات المعجم: ترجّح التشكيل المحتمل للكلمة غير المشكولة */
   var READ = null;
-  function setReadings(map) { READ = map; }
   var SUFS = [['', null], ['ه', ['//', '//0', '/0']], ['ة', ['//', '//0', '/0']], ['ها', ['//0']], ['هم', ['//0']], ['ي', ['/0']],
     ['ك', ['//', '/0']], ['نا', ['//0']], ['كم', ['//0']], ['هن', ['//0/', '//0']], ['ا', ['/0']],
     ['ات', ['/0/', '/0/0', '/00']], ['ين', ['/0/', '/00', '/0/0']], ['ون', ['/0/', '/00', '/0/0']], ['ان', ['/0/', '/00', '/0/0']]];
   var PRE_OK = [null, /^[وفبلك]/, /^(ال|لل|[وف][بلك])/, /^([وفبك]ال|[وف]لل)/, /^[وف][بك]ال/];
-  function applyDict(bare, out, END) {
+  function applyDict(bare, out, END, START0) {
     var n = bare.length, sup = out.map(function (s) { return new Array(s.alts.length).fill(false); }), any = false, minSi = 1e9;
     for (var s = 0; s <= 4 && s < n - 1; s++) {
       if (s && !PRE_OK[s].test(bare)) continue;
@@ -214,13 +216,14 @@
       for (var f = 0; f < SUFS.length; f++) {
         var suf = SUFS[f][0];
         if (suf && (n - s - suf.length < 2 || bare.slice(n - suf.length) !== suf)) continue;
-        var stemB = bare.slice(s, n - suf.length), keys = READ[stemB];
-        if (suf && suf !== 'ة' && stemB[stemB.length - 1] === 'ت') { var k2 = READ[stemB.slice(0, -1) + 'ة']; if (k2) keys = (keys || []).concat(k2); }
+        var stemB = bare.slice(s, n - suf.length), keys = READ(stemB);
+        if (suf && suf !== 'ة' && stemB[stemB.length - 1] === 'ت') { var k2 = READ(stemB.slice(0, -1) + 'ة'); if (k2) keys = (keys || []).concat(k2); }
         if (!keys) continue;
         var allowed = [];
         keys.forEach(function (K) {
           var flex = K[K.length - 1] === 'F', st = flex ? K.slice(0, -1) : K;
           if (inArt) { if (st[0] !== '/') return; st = st.slice(1); }
+          else if (bare[s] === 'ا' && st.slice(0, 2) === '/0' && !START0) st = st.slice(1);
           if (!suf) { if (flex) allowed.push(st + '/', st + '/0', st + '0'); else { allowed.push(st); if (st[st.length - 1] === '0') allowed.push(st.slice(0, -1)); } }
           else if (flex) SUFS[f][1].forEach(function (x) { allowed.push(st + x); });
         });
@@ -583,7 +586,7 @@
     var L = parseWord(word); if (!L.length) return '';
     var last = L[L.length - 1], flex = true, keepShadda = last.m.indexOf(SHADDA) >= 0;
     var pv = L[L.length - 2];
-    if (last.ch === 'ا' || last.ch === 'ى' || last.ch === 'آ') flex = false;
+    if (last.ch === 'ا' || last.ch === 'ى' || last.ch === 'آ' || (last.m.indexOf(SUKUN) >= 0 && !keepShadda)) flex = false;
     else if ((last.ch === 'و' || last.ch === 'ي') && !keepShadda && !/[ً-ِ]/.test(last.m) && L.length > 1) flex = false;
     var w = L.map(function (l, i) { return l.ch + (i === L.length - 1 && flex ? '' : l.m); }).join('');
     var slots = wordSlots(w, { wi: 0, lineStart: true, lineEnd: false, hemEnd: false, hemStart: false, nextWasl: 0 });
@@ -601,22 +604,68 @@
     return realized === st + '/' || realized === st + '/0' || realized === st + '0';
   }
 
-  function loadDict(text, presentIdx) {
-    var E = [], R = Object.create(null), lines = text.split('\n');
-    function add(b, w) { var a = R[b] || (R[b] = []); if (a.indexOf(w) < 0) a.push(w); }
-    for (var i = 0; i < lines.length; i++) {
-      var p = lines[i].split('|'), b = strip(p[0]);
-      E.push({ v: p[0], b: b, w: p[1], c: +p[2], d: p[3] || '' });
-      add(b, p[1]);
-      if (+p[2] === presentIdx) { add('ت' + b.slice(1), p[1]); add('ن' + b.slice(1), p[1]); add('أ' + b.slice(1), p[1]); }
-    }
-    READ = R;
-    return E;
+  /* ---------- المعجم: حُزم نصية مرتبة بالكلمة المجردة، يُبحث فيها دون إنشاء كائن لكل كلمة ---------- */
+  function lineStarts(t) {
+    var n = 1, i = -1; while ((i = t.indexOf('\n', i + 1)) >= 0) n++;
+    var a = new Int32Array(n), k = 1; i = -1; while ((i = t.indexOf('\n', i + 1)) >= 0) a[k++] = i + 1;
+    return a;
   }
+  function Pack(text, hasDefs) {
+    this.V = text;
+    var nd = hasDefs ? text.replace(/^([^|\n]*\|[^|\n]*\|[^|\n]*)\|[^\n]*$/gm, '$1') : text;
+    this.B = strip(nd); this.Bn = this.B.replace(/[أإآ]/g, 'ا');
+    this.vs = lineStarts(text); this.bs = lineStarts(this.B); this.n = this.vs.length;
+  }
+  Pack.prototype.key = function (i) { var s = this.bs[i]; return this.B.substring(s, this.B.indexOf('|', s)); };
+  Pack.prototype.lookup = function (bare, out) {
+    var lo = 0, hi = this.n;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (this.key(mid) < bare) lo = mid + 1; else hi = mid; }
+    for (; lo < this.n && this.key(lo) === bare; lo++) {
+      var s = this.bs[lo], p1 = this.B.indexOf('|', s), w = this.B.substring(p1 + 1, this.B.indexOf('|', p1 + 1));
+      if (out.indexOf(w) < 0) out.push(w);
+    }
+  };
+  Pack.prototype.entry = function (i) {
+    var e = i + 1 < this.n ? this.vs[i + 1] - 1 : this.V.length, p = this.V.substring(this.vs[i], e).split('|');
+    return { v: p[0], b: strip(p[0]), w: p[1], c: +p[2], d: p[3] || '' };
+  };
+  var Dict = {
+    packs: [], cache: Object.create(null), cacheN: 0,
+    add: function (text, hasDefs) { this.packs.push(new Pack(text, hasDefs)); this.cache = Object.create(null); this.cacheN = 0; },
+    count: function () { return this.packs.reduce(function (s, p) { return s + p.n; }, 0); },
+    lookup: function (bare) {
+      var c = Dict.cache[bare]; if (c !== undefined) return c || undefined;
+      var out = []; for (var i = 0; i < Dict.packs.length; i++) Dict.packs[i].lookup(bare, out);
+      if (Dict.cacheN++ > 6000) { Dict.cache = Object.create(null); Dict.cacheN = 0; }
+      Dict.cache[bare] = out.length ? out : null;
+      return out.length ? out : undefined;
+    },
+    /* q: {rh, st, rx, ws, real, cat, notBare, limit, cap} */
+    search: function (q) {
+      var items = [], total = 0, cap = q.cap || 3000, limit = q.limit || 60, capped = false, cat = q.cat == null ? -1 : q.cat;
+      for (var pi = 0; pi < this.packs.length && !capped; pi++) {
+        var P = this.packs[pi], Bn = P.Bn, bs = P.bs, n = P.n;
+        for (var i = 0; i < n; i++) {
+          var s = bs[i], p1 = Bn.indexOf('|', s);
+          if (q.st && !Bn.startsWith(q.st, s)) continue;
+          if (q.rh && (p1 - s < q.rh.length || !Bn.startsWith(q.rh, p1 - q.rh.length))) continue;
+          var p2 = Bn.indexOf('|', p1 + 1);
+          if (cat >= 0) { var e = i + 1 < n ? bs[i + 1] - 1 : Bn.length; if (+Bn.substring(p2 + 1, e) !== cat) continue; }
+          if (q.ws || q.real) { var w = Bn.substring(p1 + 1, p2); if (q.ws && q.ws.indexOf(w) < 0) continue; if (q.real && !weightMatches(w, q.real)) continue; }
+          if (q.rx && !q.rx.test(Bn.substring(s, p1))) continue;
+          if (q.notBare && P.B.substring(s, p1) === q.notBare) continue;
+          total++; if (items.length < limit) items.push(P.entry(i));
+          if (total >= cap) { capped = true; break; }
+        }
+      }
+      return { items: items, total: total, capped: capped };
+    }
+  };
+  READ = Dict.lookup;
 
-  var api = { loadDict: loadDict,
+  var api = { Dict: Dict,
     FORMS: FORMS, FREE: FREE, prepare: prepare, match: match, fitLine: fitLine, detect: detect, analyze: analyze,
-    setReadings: setReadings, formById: formById, weightOf: weightOf, weightMatches: weightMatches, strip: strip, nfaOf: nfaOf, wordSlots: wordSlots
+    formById: formById, weightOf: weightOf, weightMatches: weightMatches, strip: strip, nfaOf: nfaOf, wordSlots: wordSlots
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Arud = api;
 })(typeof window !== 'undefined' ? window : this);

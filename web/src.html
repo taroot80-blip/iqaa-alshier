@@ -161,17 +161,16 @@ function newPoem(lines){return {id:'p'+Date.now(),title:'',lines:lines||[]}}
 if(!store.draft)store.draft=newPoem();
 
 /* ---------- المعجم ---------- */
-var DICT=null,CATS=[],dictWait=[];
+var D=Arud.Dict,DICT=false,TAS=false,CATS=[],dictWait=[];
 function bootDict(){
-  if(DICT||!window.IQAA_DICT)return;
-  CATS=window.IQAA_DICT.cats;
-  DICT=Arud.loadDict(window.IQAA_DICT.rows,CATS.indexOf('فعل مضارع'));
-  DICT.forEach(function(e){e.n=e.b.replace(/[أإآ]/g,'ا')});
-  window.IQAA_DICT=null;
-  dictWait.splice(0).forEach(function(f){f()});
+  if(window.IQAA_DICT&&!DICT){CATS=window.IQAA_DICT.cats;D.add(window.IQAA_DICT.rows,true);window.IQAA_DICT=null;DICT=true}
+  if(window.IQAA_TASRIF&&!TAS){D.add(window.IQAA_TASRIF,false);window.IQAA_TASRIF=null;TAS=true}
+  if(DICT)dictWait.slice().forEach(function(f){f()});
 }
 window.IQAA_READY=function(){setTimeout(bootDict,30)};
-function whenDict(f){if(DICT)f();else dictWait.push(f)}
+function whenDict(f){dictWait.push(f);if(DICT)f()}
+function num(n){return n.toLocaleString('ar-EG')}
+function countText(r){return r.total?(r.capped?'أكثر من '+num(r.total):num(r.total))+' كلمة':''}
 
 /* ---------- أدوات العرض ---------- */
 function toast(msg){var t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(function(){t.remove()},1900)}
@@ -297,19 +296,10 @@ function patRegex(t){
 function weightsOfSample(w){
   w=w.trim();if(!w)return null;
   if(/[ً-ْ]/.test(w))return [Arud.weightOf(w)];
-  var b=Arud.strip(w),set=[];DICT.forEach(function(e){if(e.b===b&&set.indexOf(e.w)<0)set.push(e.w)});
-  return set.length?set:[Arud.weightOf(w)];
+  return D.lookup(Arud.strip(w))||[Arud.weightOf(w)];
 }
-function searchDict(q){
-  var rx=patRegex(q.pat),rh=norm(q.rhyme).replace(/^[ـ\-\s]+/,''),st=norm(q.start),ws=q.like?weightsOfSample(q.like):null,cat=q.cat===''?-1:+q.cat,res=[];
-  for(var i=0;i<DICT.length;i++){var e=DICT[i];
-    if(cat>=0&&e.c!==cat)continue;
-    if(rh&&e.n.slice(-rh.length)!==rh)continue;
-    if(st&&e.n.lastIndexOf(st,0)!==0)continue;
-    if(rx&&!rx.test(e.n))continue;
-    if(ws&&ws.indexOf(e.w)<0)continue;
-    res.push(e);}
-  return res;
+function searchDict(q,limit){
+  return D.search({rx:patRegex(q.pat),rh:norm(q.rhyme).replace(/^[ـ\-\s]+/,''),st:norm(q.start),ws:q.like?weightsOfSample(q.like):null,cat:q.cat===''?-1:+q.cat,limit:limit});
 }
 function entryHTML(e,pick){return '<div class="entry'+(pick?' pick':'')+'" data-v="'+esc(e.v)+'"><span class="wd">'+esc(e.v)+'</span><span class="meta">'+CATS[e.c]+' · '+symsHTML(e.w)+'</span>'+(e.d?'<span class="df">'+esc(e.d)+'</span>':'')+'</div>'}
 pages.mujam=function(){
@@ -323,13 +313,13 @@ pages.mujam=function(){
   function run(){
     mj.rhyme=$('#m1').value;mj.pat=$('#m2').value;mj.start=$('#m3').value;mj.like=$('#m4').value;mj.cat=$('#m5').value;
     if(!DICT){out.innerHTML='<div class="pap"><p class="note">يُفتح المعجم…</p></div>';return}
-    if(!(mj.rhyme||mj.pat||mj.start||mj.like||mj.cat!=='')){out.innerHTML='<div class="pap"><p class="note">'+DICT.length.toLocaleString('ar-EG')+' كلمة مشكولة. ابحث بالقافية أو الصيغة أو الوزن.</p></div>';return}
-    var res=searchDict(mj),h='<div class="pap"><p class="note">'+(res.length?res.length.toLocaleString('ar-EG')+' كلمة':'لا كلمات بهذه الشروط؛ خفّف شرطًا منها.')+'</p>';
-    res.slice(0,mj.lim).forEach(function(e){h+=entryHTML(e)});
-    if(res.length>mj.lim)h+='<div class="row" style="justify-content:center"><button class="btn ghost sm" id="more">المزيد</button></div>';
+    if(!(mj.rhyme||mj.pat||mj.start||mj.like||mj.cat!=='')){out.innerHTML='<div class="pap"><p class="note">'+num(D.count())+' كلمة مشكولة'+(TAS?'':' (تُفتح التصريفات…)')+'. ابحث بالقافية أو الصيغة أو الوزن.</p></div>';return}
+    var res=searchDict(mj,mj.lim),h='<div class="pap"><p class="note">'+(countText(res)||'لا كلمات بهذه الشروط؛ خفّف شرطًا منها.')+'</p>';
+    res.items.forEach(function(e){h+=entryHTML(e)});
+    if(res.total>mj.lim)h+='<div class="row" style="justify-content:center"><button class="btn ghost sm" id="more">المزيد</button></div>';
     out.innerHTML=h+'</div>';
   }
-  whenDict(function(){var s=$('#m5');if(!s)return;CATS.forEach(function(c,i){var o=document.createElement('option');o.value=i;o.textContent=c;if(String(i)===mj.cat)o.selected=true;s.appendChild(o)});run()});
+  whenDict(function(){var s=$('#m5');if(!s)return;if(s.options.length<2)CATS.forEach(function(c,i){var o=document.createElement('option');o.value=i;o.textContent=c;if(String(i)===mj.cat)o.selected=true;s.appendChild(o)});run()});
   view.oninput=function(){mj.lim=60;clearTimeout(tm);tm=setTimeout(run,180)};
   view.onchange=function(){mj.lim=60;run()};
   out.onclick=function(e){if(e.target.id==='more'){mj.lim+=120;run()}else{var en=e.target.closest('.entry');if(en)copyText(en.dataset.v)}};
@@ -396,15 +386,10 @@ pages.badail=function(){
   var out=$('#bout');
   function run(){
     if(!DICT){out.innerHTML='<div class="pap"><p class="note">يُفتح المعجم…</p></div>';return}
-    var tail=norm(bare).slice(-2),q=norm(st.q),res=[];
-    for(var i=0;i<DICT.length;i++){var e=DICT[i];
-      if(!Arud.weightMatches(e.w,R2))continue;
-      if(st.rh&&e.n.slice(-2)!==tail)continue;
-      if(q&&e.n.lastIndexOf(q,0)!==0)continue;
-      if(e.b===bare)continue;res.push(e)}
-    var h='<div class="pap"><p class="note">'+(res.length?res.length.toLocaleString('ar-EG')+' كلمة على هذا الوزن':'لا كلمة في المعجم على هذا الوزن بهذه الشروط.')+'</p>';
-    res.slice(0,st.lim).forEach(function(e){h+=entryHTML(e,true)});
-    if(res.length>st.lim)h+='<div class="row" style="justify-content:center"><button class="btn ghost sm" id="more">المزيد</button></div>';
+    var res=D.search({real:R2,rh:st.rh?norm(bare).slice(-2):'',st:norm(st.q),notBare:bare,limit:st.lim});
+    var h='<div class="pap"><p class="note">'+(res.total?countText(res)+' على هذا الوزن':'لا كلمة في المعجم على هذا الوزن بهذه الشروط.')+'</p>';
+    res.items.forEach(function(e){h+=entryHTML(e,true)});
+    if(res.total>st.lim)h+='<div class="row" style="justify-content:center"><button class="btn ghost sm" id="more">المزيد</button></div>';
     out.innerHTML=h+'</div>';
   }
   $('#rh').onclick=function(){st.rh=!st.rh;this.classList.toggle('on',st.rh);run()};
@@ -415,7 +400,7 @@ pages.badail=function(){
     var nw=en.dataset.v.replace(/[ً-ِ]$/,'');if(art)nw='ال'+nw;
     store.draft.lines[bd.sel.i]=rebuildLine(p,bd.sel.w,nw);persist();bd.sel=null;toast('استُبدلت الكلمة');history.back();
   };
-  whenDict(run);run();
+  whenDict(run);if(!DICT)run();
 };
 
 /* قصائدي */
@@ -448,7 +433,7 @@ pages.buhur=function(){
 /* المصادر */
 pages.masadir=function(){
   view.innerHTML='<div class="pap"><h2 class="first">المعجم</h2><p>كلماته من «الراموز»: معجم عربي مفتوح المصدر جمعه طه زروقي، برخصة GNU GPL الإصدار 2.</p><p><a href="https://github.com/linuxscout/arramooz" target="_blank" rel="noopener">github.com/linuxscout/arramooz</a></p>'+
-    '<p>أُخذت منه الأسماء والمصادر والمشتقات والأفعال الماضية مشكولةً، ووُلّد مضارع الثلاثي الصحيح من باب الفعل، ثم حُسب وزن كل كلمة بمحرك التطبيق.</p>'+
+    '<p>أُخذت منه الأسماء والمصادر والمشتقات والأفعال مشكولةً، ثم حُسب وزن كل كلمة بمحرك التطبيق.</p><hr><h2>التصريفات</h2><p>صُرّفت الأفعال بـ«قطرب»، مصرّف الأفعال العربية المفتوح المصدر لطه زروقي (GPL): الماضي والمضارع مرفوعًا ومنصوبًا ومجزومًا والأمر مع الضمائر كلها، ومنها المعتل والمهموز والمضعّف وإبدال «افتعل». وأُضيف إلى الأسماء جموع التكسير المسموعة، والمؤنث والمثنى والجمع السالم.</p><p><a href="https://github.com/linuxscout/qutrub" target="_blank" rel="noopener">github.com/linuxscout/qutrub</a></p>'+
     '<hr><h2>الخطوط</h2><p>«أميري» لخالد حسني، و«مركزي» لبرهان الدين طاهر بهائي ومن معه، كلاهما برخصة SIL OFL.</p>'+
     '<hr><h2>التقطيع</h2><p>التشكيل يجعل الحكم أدق. في النص غير المشكول يرجّح التطبيق أقرب قراءة، ويعرض بحورًا بديلة تختار منها.</p></div>';
 };
@@ -469,9 +454,10 @@ window.addEventListener('hashchange',function(){route.depth++;route()});
 document.addEventListener('click',function(e){var g=e.target.closest('[data-go]');if(g)go(g.dataset.go)});
 for(var i=0;i<7;i++){var m=document.createElement('i');m.className='mote';m.style.cssText='right:'+(4+Math.random()*30)+'%;animation-duration:'+(9+Math.random()*9)+'s;animation-delay:-'+(Math.random()*12)+'s';document.body.appendChild(m)}
 route();
-if(window.IQAA_DICT)bootDict();
+bootDict();
 })();
 </script>
 <script src="dict.js" async onload="window.IQAA_READY&&window.IQAA_READY()"></script>
+<script src="tasrif.js" async onload="window.IQAA_READY&&window.IQAA_READY()"></script>
 </body>
 </html>

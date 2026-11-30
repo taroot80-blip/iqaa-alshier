@@ -8,4 +8,5 @@
 
 ## المصادر
 كلمات المعجم من «الراموز» (طه زروقي) برخصة GNU GPL v2: https://github.com/linuxscout/arramooz — ولذلك يُنشر هذا المشروع بالرخصة نفسها.
+تصريفات الأفعال مولّدة بـ«قطرب» (طه زروقي، GPL): https://github.com/linuxscout/qutrub — عبر `web/gen_tasrif.py` ثم `web/builddict.js`.
 الخطوط: أميري ومركزي (SIL OFL).

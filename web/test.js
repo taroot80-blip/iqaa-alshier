@@ -1,4 +1,4 @@
-const A=require('./engine.js');const DJ=require('./dict.json');if(!process.env.NODICT)A.loadDict(DJ.rows,DJ.cats.indexOf('فعل مضارع'));
+const A=require('./engine.js');const DJ=require('./dict.json');if(!process.env.NODICT){let t0=Date.now();A.Dict.add(DJ.rows,true);A.Dict.add(require('./tasrif.json'),false);console.log('load ms',Date.now()-t0,'count',A.Dict.count());}
 const T=[
 ['الطويل','قِفَا نَبْكِ مِنْ ذِكْرَى حَبِيبٍ وَمَنْزِلِ ... بِسِقْطِ اللِّوَى بَيْنَ الدَّخُولِ فَحَوْمَلِ'],
 ['الطويل','قفا نبك من ذكرى حبيب ومنزل ... بسقط اللوى بين الدخول فحومل'],
