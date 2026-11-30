@@ -11,7 +11,6 @@ base.sort(cmp);
 // التصريفات: بلا المؤكد بالنون، وبلا ما تكرر لفظه ووزنه
 const tas=[];
 for(const [v,cat] of rows('raw2.tsv')){ if(seenV.has(v))continue; const ci=CATS.indexOf(cat);
-  if((ci===10||ci===11)&&/[َ-ِ]نَّ$|انِّ$/.test(v))continue;
   const w=A.weightOf(v); if(!/^\/[\/0]*F?$/.test(w))continue; const k=A.strip(v); const bw=k+'|'+w;
   if(seenBW.has(bw))continue; seenBW.add(bw); tas.push({k,l:v+'|'+w+'|'+ci});}
 tas.sort(cmp);
