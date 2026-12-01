@@ -29,10 +29,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash mac/build.sh
+      - name: Smoke test
+        run: |
+          "build/dmg/إيقاع الشعر.app/Contents/MacOS/IqaaAlshier" > run.log 2>&1 &
+          sleep 12
+          if pgrep -x IqaaAlshier >/dev/null; then echo RUNNING > status.txt; else echo CRASHED > status.txt; fi
+          screencapture -x mac-shot.png || true
+          cat status.txt; cat run.log || true
+          codesign -dv "build/dmg/إيقاع الشعر.app" 2>&1 | head -5 || true
+          pkill -x IqaaAlshier || true
       - uses: actions/upload-artifact@v4
         with: { name: iqaa-alshier-mac, path: iqaa-alshier-mac.dmg }
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: إيقاع الشعر — بناء ${{ github.run_number }}
-          files: iqaa-alshier-mac.dmg
+          files: |
+            iqaa-alshier-mac.dmg
+            mac-shot.png
+            status.txt
