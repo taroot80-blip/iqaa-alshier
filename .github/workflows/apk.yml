@@ -25,7 +25,7 @@ jobs:
           files: iqaa-alshier.apk
   mac:
     needs: build
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - run: bash mac/build.sh
