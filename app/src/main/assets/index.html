@@ -2,7 +2,14 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="إيقاع الشعر">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#191209">
 <title>إيقاع الشعر</title>
 <style>
 @font-face{font-family:"Amiri";font-weight:400;font-display:swap;src:url(fonts/amiri-400.woff2) format("woff2")}
@@ -34,7 +41,7 @@ body{margin:0;background:var(--wood);color:var(--onwood);font-family:var(--body)
 .mote{position:fixed;top:-10px;width:3px;height:3px;border-radius:50%;background:rgba(244,220,170,.55);z-index:-1;pointer-events:none;animation:mote linear infinite}
 @keyframes mote{from{transform:translate3d(0,0,0)}to{transform:translate3d(-60px,62vh,0);opacity:0}}
 /* الهيكل */
-.shell{max-width:760px;margin:0 auto;padding:10px 18px 56px}
+.shell{max-width:760px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(56px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left))}
 .bar{display:flex;align-items:center;gap:10px;min-height:56px}
 .back{appearance:none;border:1px solid rgba(203,185,156,.35);background:rgba(25,18,9,.5);color:var(--onwood);min-width:48px;height:48px;border-radius:4px;font:600 1rem var(--body);padding:0 12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:transform .12s var(--out)}
 .back:active{transform:scale(.96)}
@@ -891,11 +898,14 @@ var IC={
 var NAMES={taqti:'التقطيع',hayya:'الكتابة الحية',mujam:'المعجم',munshi:'المنشئ',qasaidi:'قصائدي',buhur:'البحور',badail:'بدائل الكلمة',masadir:'المصادر'};
 var PARENT={badail:'munshi'};
 var pages={};
+var WEB=location.protocol==='https:'||location.hostname==='localhost';
+var IOS_HINT=WEB&&/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!/claude\.ai|claudeusercontent/.test(location.hostname);
+if(WEB&&'serviceWorker' in navigator&&!/claude/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}}
 
 pages.home=function(){
   var h='<div class="pap hero"><h1 class="first">إيقاع الشعر</h1><p>ميزان الشعر العربي</p></div><div class="board">';
   ['taqti','hayya','mujam','munshi','qasaidi','buhur'].forEach(function(k,i){h+='<button class="tile" style="animation-delay:'+(i*55)+'ms" data-go="'+k+'">'+IC[k]+'<span>'+NAMES[k]+'</span></button>'});
-  h+='</div><div class="foot"><a href="#masadir">المصادر</a></div>';
+  h+='</div>'+(IOS_HINT?'<div class="pap"><p class="note">للتثبيت على الآيفون: اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية».</p></div>':'')+'<div class="foot"><a href="#masadir">المصادر</a></div>';
   view.innerHTML=h;
 };
 
