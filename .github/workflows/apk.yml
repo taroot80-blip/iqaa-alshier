@@ -8,6 +8,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.KS_B64 != '' && 'yes' || 'no' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -16,13 +18,30 @@ jobs:
         with: { gradle-version: '8.7' }
       - run: gradle assembleDebug --no-daemon
       - run: mv app/build/outputs/apk/debug/app-debug.apk iqaa-alshier.apk
+      - name: Build Play bundle (AAB) with the upload key
+        if: ${{ env.HAS_KEY == 'yes' }}
+        env:
+          KEY_B64: ${{ secrets.KS_B64 }}
+          UPLOAD_PASSWORD: ${{ secrets.KS_PASSWORD }}
+          UPLOAD_ALIAS: iqaa-alshier-upload
+        run: |
+          printf '%s' "$KEY_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/upload.jks"
+          if ! keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass:env UPLOAD_PASSWORD -alias "$UPLOAD_ALIAS" > /dev/null 2>&1; then
+            echo "::error::مفتاح الرفع لا يُقرأ: تحقق من نص المفتاح وكلمة السر"; rm -f "$RUNNER_TEMP/upload.jks"; exit 1
+          fi
+          gradle bundleRelease --no-daemon
+          cp app/build/outputs/bundle/release/app-release.aab iqaa-alshier.aab
+          jarsigner -keystore "$RUNNER_TEMP/upload.jks" -storepass:env UPLOAD_PASSWORD -keypass:env UPLOAD_PASSWORD -sigalg SHA256withRSA -digestalg SHA-256 iqaa-alshier.aab "$UPLOAD_ALIAS"
+          rm -f "$RUNNER_TEMP/upload.jks"
       - uses: actions/upload-artifact@v4
         with: { name: iqaa-alshier-apk, path: iqaa-alshier.apk }
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: إيقاع الشعر — بناء ${{ github.run_number }}
-          files: iqaa-alshier.apk
+          files: |
+            iqaa-alshier.apk
+            iqaa-alshier.aab
   mac:
     needs: build
     runs-on: macos-latest
