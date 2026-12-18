@@ -15,6 +15,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        InAppUpdates.attach(this);
         web = new WebView(this);
         web.setBackgroundColor(0xFF191209);
         WebSettings s = web.getSettings();
